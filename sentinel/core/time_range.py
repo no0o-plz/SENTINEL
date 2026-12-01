@@ -1,0 +1,44 @@
+"""Bounded time-range resolution shared by API and ingestion code."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+
+def _ensure_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def resolve_time_range(
+    start: datetime | None,
+    end: datetime | None,
+    *,
+    default_hours: int,
+    max_hours: int,
+) -> tuple[datetime, datetime]:
+    """Apply defaults and enforce a maximum query window.
+
+    Raises ``ValueError`` for invalid or oversized ranges so callers can map
+    the failure to their own transport-specific error type.
+    """
+
+    now = datetime.now(UTC)
+    if start is None and end is None:
+        end = now
+        start = end - timedelta(hours=default_hours)
+    elif start is None:
+        assert end is not None
+        start = end - timedelta(hours=default_hours)
+    elif end is None:
+        end = now
+
+    resolved_start = _ensure_utc(start)
+    resolved_end = _ensure_utc(end)
+
+    if resolved_start >= resolved_end:
+        raise ValueError("start must be earlier than end")
+    if resolved_end - resolved_start > timedelta(hours=max_hours):
+        raise ValueError(f"time range must not exceed {max_hours} hours")
+    return resolved_start, resolved_end

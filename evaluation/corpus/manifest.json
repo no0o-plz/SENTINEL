@@ -1,0 +1,93 @@
+{
+  "documents": [
+    {
+      "source_key": "mitre:T1059",
+      "path": "mitre/T1059.md",
+      "title": "MITRE ATT&CK T1059: Command and Scripting Interpreter",
+      "source_url": "https://attack.mitre.org/techniques/T1059/",
+      "publisher": "MITRE",
+      "source_type": "mitre",
+      "version_label": "2026-11"
+    },
+    {
+      "source_key": "mitre:T1053",
+      "path": "mitre/T1053.md",
+      "title": "MITRE ATT&CK T1053: Scheduled Task/Job",
+      "source_url": "https://attack.mitre.org/techniques/T1053/",
+      "publisher": "MITRE",
+      "source_type": "mitre",
+      "version_label": "2026-11"
+    },
+    {
+      "source_key": "mitre:T1547",
+      "path": "mitre/T1547.md",
+      "title": "MITRE ATT&CK T1547: Boot or Logon Autostart Execution",
+      "source_url": "https://attack.mitre.org/techniques/T1547/",
+      "publisher": "MITRE",
+      "source_type": "mitre",
+      "version_label": "2026-11"
+    },
+    {
+      "source_key": "sysmon:event-1",
+      "path": "sysmon/event-1.md",
+      "title": "Sysmon Event ID 1: Process Creation",
+      "source_url": "https://learn.microsoft.com/sysinternals/downloads/sysmon",
+      "publisher": "Microsoft",
+      "source_type": "microsoft",
+      "version_label": "2026-11"
+    },
+    {
+      "source_key": "sysmon:event-3",
+      "path": "sysmon/event-3.md",
+      "title": "Sysmon Event ID 3: Network Connection",
+      "source_url": "https://learn.microsoft.com/sysinternals/downloads/sysmon",
+      "publisher": "Microsoft",
+      "source_type": "microsoft",
+      "version_label": "2026-11"
+    },
+    {
+      "source_key": "windows:security-4624",
+      "path": "windows/security-4624.md",
+      "title": "Windows Security Event ID 4624: Successful Logon",
+      "source_url": "https://learn.microsoft.com/windows/security/threat-protection/auditing/event-4624",
+      "publisher": "Microsoft",
+      "source_type": "microsoft",
+      "version_label": "2026-11"
+    },
+    {
+      "source_key": "windows:security-4688",
+      "path": "windows/security-4688.md",
+      "title": "Windows Security Event ID 4688: Process Creation",
+      "source_url": "https://learn.microsoft.com/windows/security/threat-protection/auditing/event-4688",
+      "publisher": "Microsoft",
+      "source_type": "microsoft",
+      "version_label": "2026-11"
+    },
+    {
+      "source_key": "linux:auditd-execve",
+      "path": "linux/auditd-execve.md",
+      "title": "Linux auditd execve: Process Execution Telemetry",
+      "source_url": "https://man7.org/linux/man-pages/man8/auditd.8.html",
+      "publisher": "Linux",
+      "source_type": "linux",
+      "version_label": "2026-11"
+    },
+    {
+      "source_key": "linux:sshd-auth",
+      "path": "linux/sshd-auth.md",
+      "title": "Linux SSH Authentication Logs",
+      "source_url": "https://man.openbsd.org/sshd",
+      "publisher": "Linux",
+      "source_type": "linux",
+      "version_label": "2026-11"
+    },
+    {
+      "source_key": "playbook:incident-response",
+      "path": "playbooks/incident-response.md",
+      "title": "Endpoint Incident Response Triage Playbook",
+      "publisher": "SENTINEL",
+      "source_type": "playbook",
+      "version_label": "2026-11"
+    }
+  ]
+}

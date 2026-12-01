@@ -1,0 +1,64 @@
+{
+  "questions": [
+    {
+      "question_id": "mitre-command-interpreter",
+      "category": "mitre",
+      "query": "Which ATT&CK technique covers PowerShell and command interpreters used for execution?",
+      "expected_source_keys": ["mitre:T1059"]
+    },
+    {
+      "question_id": "mitre-scheduled-tasks",
+      "category": "mitre",
+      "query": "What technique describes scheduled tasks and cron jobs used for persistence?",
+      "expected_source_keys": ["mitre:T1053"]
+    },
+    {
+      "question_id": "mitre-autostart",
+      "category": "mitre",
+      "query": "How do adversaries use Run keys and startup folders for logon autostart persistence?",
+      "expected_source_keys": ["mitre:T1547"]
+    },
+    {
+      "question_id": "sysmon-process-create",
+      "category": "sysmon",
+      "query": "Which Sysmon event records process creation and parent command line?",
+      "expected_source_keys": ["sysmon:event-1"]
+    },
+    {
+      "question_id": "sysmon-network",
+      "category": "sysmon",
+      "query": "Which Sysmon event shows destination IP and port for endpoint network connections?",
+      "expected_source_keys": ["sysmon:event-3"]
+    },
+    {
+      "question_id": "windows-successful-logon",
+      "category": "windows",
+      "query": "Which Windows Security event records a successful logon and logon type?",
+      "expected_source_keys": ["windows:security-4624"]
+    },
+    {
+      "question_id": "windows-process-audit",
+      "category": "windows",
+      "query": "Which Windows Security event logs a new process with command line auditing?",
+      "expected_source_keys": ["windows:security-4688"]
+    },
+    {
+      "question_id": "linux-process-execution",
+      "category": "linux",
+      "query": "How do I investigate Linux process execution using auditd execve events?",
+      "expected_source_keys": ["linux:auditd-execve"]
+    },
+    {
+      "question_id": "linux-ssh-failures",
+      "category": "linux",
+      "query": "Where are failed SSH password attempts and accepted logins recorded on Linux?",
+      "expected_source_keys": ["linux:sshd-auth"]
+    },
+    {
+      "question_id": "ir-endpoint-triage",
+      "category": "incident-response",
+      "query": "What are the first steps for triaging a suspected compromised endpoint and preserving evidence?",
+      "expected_source_keys": ["playbook:incident-response"]
+    }
+  ]
+}
