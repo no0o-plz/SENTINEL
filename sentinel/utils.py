@@ -5,10 +5,16 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 
-def _ensure_utc(value: datetime) -> datetime:
+def as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=UTC)
     return value.astimezone(UTC)
+
+
+def optional_as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return as_utc(value)
 
 
 def resolve_time_range(
@@ -34,8 +40,8 @@ def resolve_time_range(
     elif end is None:
         end = now
 
-    resolved_start = _ensure_utc(start)
-    resolved_end = _ensure_utc(end)
+    resolved_start = as_utc(start)
+    resolved_end = as_utc(end)
 
     if resolved_start >= resolved_end:
         raise ValueError("start must be earlier than end")

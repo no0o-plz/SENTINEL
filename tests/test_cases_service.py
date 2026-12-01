@@ -7,7 +7,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from sentinel.cases.service import (
+from sentinel.db import Base
+from sentinel.enums import CaseSeverity, CaseStatus
+from sentinel.errors import ConflictError, NotFoundError
+from sentinel.models import Endpoint, Event
+from sentinel.services.cases import (
     add_evidence,
     correlate_case,
     create_case,
@@ -15,10 +19,6 @@ from sentinel.cases.service import (
     get_case_timeline,
     list_cases,
 )
-from sentinel.core.errors import ConflictError, NotFoundError
-from sentinel.db.base import Base
-from sentinel.db.models import Endpoint, Event
-from sentinel.domain.cases import CaseSeverity, CaseStatus
 
 BASE_TIME = datetime(2026, 11, 30, 10, tzinfo=UTC)
 

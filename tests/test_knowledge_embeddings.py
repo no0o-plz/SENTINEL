@@ -5,12 +5,12 @@ import json
 import httpx
 import pytest
 
-from sentinel.core.errors import (
+from sentinel.errors import (
     ConfigurationError,
     UpstreamResponseError,
     UpstreamTimeoutError,
 )
-from sentinel.knowledge.embeddings import OllamaEmbeddingClient, cosine_similarity
+from sentinel.services.knowledge_vectors import OllamaEmbeddingClient, cosine_similarity
 
 
 def _client(handler, *, dimension: int = 3) -> OllamaEmbeddingClient:

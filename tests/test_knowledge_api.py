@@ -7,10 +7,10 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from sentinel.core.errors import UpstreamConnectionError
-from sentinel.db.base import Base
-from sentinel.knowledge.service import ingest_manifest
+from sentinel.db import Base
+from sentinel.errors import UpstreamConnectionError
 from sentinel.main import create_app
+from sentinel.services.knowledge_ingest import ingest_manifest
 from tests.fakes import FakeEmbeddingClient
 
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from sentinel.clients.types import SearchPage
-from sentinel.core.errors import UpstreamAuthenticationError
+from sentinel.clients import SearchPage
+from sentinel.errors import UpstreamAuthenticationError
 from tests.fakes import FakeWazuhApiClient
 
 AGENT = {

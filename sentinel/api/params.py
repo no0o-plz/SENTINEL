@@ -5,10 +5,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import Query
+from fastapi import HTTPException, Query
 
-from sentinel.domain.cases import CaseSeverity, CaseStatus
-from sentinel.domain.knowledge import KnowledgeSourceType
+from sentinel.enums import CaseSeverity, CaseStatus, KnowledgeSourceType
+from sentinel.utils import resolve_time_range as _resolve_time_range
 
 AgentStatus = Literal["active", "disconnected", "pending", "never_connected"]
 
@@ -58,3 +58,29 @@ PublisherParam = Annotated[
     str | None,
     Query(min_length=1, max_length=255, description="Knowledge publisher"),
 ]
+
+
+def resolve_time_range(
+    start: datetime | None,
+    end: datetime | None,
+    *,
+    default_hours: int,
+    max_hours: int,
+) -> tuple[datetime, datetime]:
+    try:
+        return _resolve_time_range(
+            start,
+            end,
+            default_hours=default_hours,
+            max_hours=max_hours,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def validate_limit(limit: int, max_page_size: int) -> None:
+    if limit > max_page_size:
+        raise HTTPException(
+            status_code=422,
+            detail=f"limit must not exceed {max_page_size}",
+        )

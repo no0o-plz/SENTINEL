@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from sentinel.core.errors import ConflictError, NotFoundError
-from sentinel.correlation.rules import CorrelationFinding, correlate
-from sentinel.db.models import Case, CaseEvidence, CaseFinding, Event
-from sentinel.domain.cases import CaseSeverity, CaseStatus
+from sentinel.enums import CaseSeverity, CaseStatus
+from sentinel.errors import ConflictError, NotFoundError
+from sentinel.models import Case, CaseEvidence, CaseFinding, Event
+from sentinel.services.correlation import CorrelationFinding, correlate
+from sentinel.utils import as_utc
 
 
 @dataclass(frozen=True)
@@ -21,12 +22,6 @@ class CorrelationResult:
     candidates_examined: int
     findings_created: int
     evidence_linked: int
-
-
-def _as_utc(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value.astimezone(UTC)
 
 
 async def _get_case(
@@ -223,7 +218,7 @@ async def _run_correlation(
     max_evidence: int,
 ) -> CorrelationResult:
     window = timedelta(minutes=window_minutes)
-    anchor_time = _as_utc(anchor.event_time)
+    anchor_time = as_utc(anchor.event_time)
     statement = (
         select(Event)
         .where(
@@ -348,9 +343,9 @@ async def get_case_timeline(
 
     filters = [CaseEvidence.case_id == case_id]
     if start is not None:
-        filters.append(Event.event_time >= _as_utc(start))
+        filters.append(Event.event_time >= as_utc(start))
     if end is not None:
-        filters.append(Event.event_time <= _as_utc(end))
+        filters.append(Event.event_time <= as_utc(end))
 
     total = (
         await session.scalar(

@@ -3,12 +3,12 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sentinel.correlation.rules import (
+from sentinel.models import Event
+from sentinel.services.correlation import (
     correlate,
     parent_child,
     same_process_guid,
 )
-from sentinel.db.models import Event
 
 ENDPOINT_ID = uuid.uuid4()
 OTHER_ENDPOINT_ID = uuid.uuid4()

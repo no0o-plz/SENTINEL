@@ -8,9 +8,9 @@ from typing import Any
 
 import httpx
 
-from sentinel.clients.types import SearchPage
-from sentinel.core.config import Settings
-from sentinel.core.errors import (
+from sentinel.clients import SearchPage
+from sentinel.config import Settings
+from sentinel.errors import (
     ConfigurationError,
     UpstreamAuthenticationError,
     UpstreamConnectionError,

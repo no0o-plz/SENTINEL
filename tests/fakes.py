@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from sentinel.clients.types import SearchPage
-from sentinel.knowledge.embeddings import EmbeddingSpec
+from sentinel.clients import SearchPage
+from sentinel.services.knowledge_vectors import EmbeddingSpec
 
 
 class FakeWazuhApiClient:

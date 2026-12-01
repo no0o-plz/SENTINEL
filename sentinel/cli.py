@@ -11,24 +11,23 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from sentinel.clients.wazuh_indexer import WazuhIndexerClient
-from sentinel.core.config import Settings, get_settings
-from sentinel.core.errors import ConfigurationError, SentinelError
-from sentinel.core.time_range import resolve_time_range
-from sentinel.db.session import create_database_engine, create_session_factory
-from sentinel.ingestion.retention import purge_expired_events
-from sentinel.ingestion.service import IngestionService
-from sentinel.knowledge.embeddings import OllamaEmbeddingClient
-from sentinel.knowledge.evaluation import (
+from sentinel.config import Settings, get_settings
+from sentinel.db import create_database_engine, create_session_factory
+from sentinel.errors import ConfigurationError, SentinelError
+from sentinel.services.evaluation import (
     evaluate_retrieval,
     load_evaluation_dataset,
 )
-from sentinel.knowledge.service import (
+from sentinel.services.ingestion import IngestionService, purge_expired_events
+from sentinel.services.knowledge_admin import (
     delete_knowledge,
-    ingest_manifest,
     list_knowledge_documents,
     list_knowledge_versions,
     reindex_knowledge,
 )
+from sentinel.services.knowledge_ingest import ingest_manifest
+from sentinel.services.knowledge_vectors import OllamaEmbeddingClient
+from sentinel.utils import resolve_time_range
 
 
 def _event_id(value: str) -> int:

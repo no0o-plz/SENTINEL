@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from sentinel.domain.knowledge import KNOWLEDGE_EMBEDDING_DIMENSION
+from sentinel.enums import KNOWLEDGE_EMBEDDING_DIMENSION
 
 DEFAULT_ARCHIVES_INDEX = "wazuh-archives-4.x-*"
 DEFAULT_ALERTS_INDEX = "wazuh-alerts-4.x-*"

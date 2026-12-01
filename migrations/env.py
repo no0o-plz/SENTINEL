@@ -9,9 +9,9 @@ from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from sentinel.core.config import get_settings
-from sentinel.db import models as _models  # noqa: F401
-from sentinel.db.base import Base
+import sentinel.models as _models  # noqa: F401
+from sentinel.config import get_settings
+from sentinel.db import Base
 
 config = context.config
 

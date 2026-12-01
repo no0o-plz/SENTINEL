@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 
 from sentinel.clients.wazuh_api import WazuhApiClient
-from sentinel.core.config import Settings
-from sentinel.core.errors import ConfigurationError
-from sentinel.core.logging import redact_text
+from sentinel.config import Settings
+from sentinel.errors import ConfigurationError
+from sentinel.logging import redact_text
 
 
 def test_missing_configuration_reports_names_only(unconfigured_settings: Settings) -> None:

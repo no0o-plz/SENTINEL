@@ -1,21 +1,27 @@
-"""Ollama-compatible embedding client and vector compatibility checks."""
+"""Embedding client, vector compatibility, and text chunking helpers."""
 
 from __future__ import annotations
 
+import hashlib
 import math
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from urllib.parse import urlparse
 
 import httpx
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from sentinel.core.config import Settings
-from sentinel.core.errors import (
+from sentinel.config import Settings
+from sentinel.enums import EmbeddingSetStatus
+from sentinel.errors import (
     ConfigurationError,
     UpstreamAuthenticationError,
     UpstreamConnectionError,
     UpstreamResponseError,
     UpstreamTimeoutError,
 )
+from sentinel.models import KnowledgeEmbeddingSet
 
 
 @dataclass(frozen=True)
@@ -178,3 +184,78 @@ class OllamaEmbeddingClient:
                 vector.append(float(value))
             validated.append(vector)
         return validated
+
+
+async def active_set(
+    session: AsyncSession,
+    spec: EmbeddingSpec,
+) -> KnowledgeEmbeddingSet | None:
+    statement = select(KnowledgeEmbeddingSet).where(
+        KnowledgeEmbeddingSet.embedding_model == spec.model,
+        KnowledgeEmbeddingSet.embedding_dim == spec.dimension,
+        KnowledgeEmbeddingSet.status == EmbeddingSetStatus.ACTIVE.value,
+    )
+    return (await session.execute(statement)).scalar_one_or_none()
+
+
+async def get_or_create_active_set(
+    session: AsyncSession,
+    spec: EmbeddingSpec,
+) -> KnowledgeEmbeddingSet:
+    current = await active_set(session, spec)
+    if current is not None:
+        return current
+    current = KnowledgeEmbeddingSet(
+        embedding_model=spec.model,
+        embedding_dim=spec.dimension,
+        status=EmbeddingSetStatus.ACTIVE.value,
+        completed_at=datetime.now(UTC),
+    )
+    session.add(current)
+    await session.flush()
+    return current
+
+
+@dataclass(frozen=True)
+class TextChunk:
+    index: int
+    content: str
+
+
+def content_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def chunk_text(
+    text: str,
+    *,
+    chunk_chars: int,
+    overlap: int,
+    max_chunks: int,
+) -> list[TextChunk]:
+    if chunk_chars < 1:
+        raise ValueError("chunk_chars must be positive")
+    if overlap < 0 or overlap >= chunk_chars:
+        raise ValueError("overlap must be non-negative and smaller than chunk_chars")
+    if max_chunks < 1:
+        raise ValueError("max_chunks must be positive")
+
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not normalized:
+        raise ValueError("document content must not be blank")
+
+    chunks: list[TextChunk] = []
+    start = 0
+    while start < len(normalized):
+        end = min(start + chunk_chars, len(normalized))
+        chunk = normalized[start:end].strip()
+        if chunk:
+            chunks.append(TextChunk(index=len(chunks), content=chunk))
+            if len(chunks) > max_chunks:
+                raise ValueError(
+                    f"document exceeds the maximum of {max_chunks} chunks"
+                )
+        if end >= len(normalized):
+            break
+        start = end - overlap
+    return chunks

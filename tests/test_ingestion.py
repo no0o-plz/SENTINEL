@@ -7,10 +7,10 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from sentinel.clients.types import SearchPage
-from sentinel.db.base import Base
-from sentinel.db.models import Endpoint, Event
-from sentinel.ingestion.service import IngestionService
+from sentinel.clients import SearchPage
+from sentinel.db import Base
+from sentinel.models import Endpoint, Event
+from sentinel.services.ingestion import IngestionService
 from tests.fakes import FakeWazuhIndexerClient
 from tests.sample_data import ALERT_HIT, INVALID_SYSMON_HIT, SYSMON_HIT
 

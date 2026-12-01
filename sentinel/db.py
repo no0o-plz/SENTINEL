@@ -1,4 +1,4 @@
-"""Async database engine and session factory helpers."""
+"""SQLAlchemy declarative base, engine, and session helpers."""
 
 from __future__ import annotations
 
@@ -8,9 +8,14 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.orm import DeclarativeBase
 
-from sentinel.core.config import Settings
-from sentinel.core.errors import ConfigurationError
+from sentinel.config import Settings
+from sentinel.errors import ConfigurationError
+
+
+class Base(DeclarativeBase):
+    pass
 
 
 def create_database_engine(settings: Settings) -> AsyncEngine:

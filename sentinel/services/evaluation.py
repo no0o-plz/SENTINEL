@@ -9,9 +9,9 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sentinel.domain.knowledge import KnowledgeSourceType
-from sentinel.knowledge.embeddings import OllamaEmbeddingClient
-from sentinel.knowledge.service import search_knowledge
+from sentinel.enums import KnowledgeSourceType
+from sentinel.services.knowledge_query import search_knowledge
+from sentinel.services.knowledge_vectors import OllamaEmbeddingClient
 
 
 class EvaluationQuestion(BaseModel):

@@ -6,7 +6,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 
-from sentinel.core.config import get_settings
+from sentinel.config import get_settings
 
 
 def test_alembic_migration_creates_tables(tmp_path, monkeypatch) -> None:

@@ -1,1 +1,0 @@
-"""Persisted endpoint query services."""

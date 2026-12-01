@@ -8,9 +8,9 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from sentinel.db.base import Base
-from sentinel.db.models import Endpoint, Event
+from sentinel.db import Base
 from sentinel.main import create_app
+from sentinel.models import Endpoint, Event
 
 BASE_TIME = datetime(2026, 11, 30, 10, tzinfo=UTC)
 

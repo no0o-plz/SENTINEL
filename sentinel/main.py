@@ -9,18 +9,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from sentinel.api.routes import (
-    cases,
-    endpoints,
-    events,
-    health,
-    knowledge,
-    wazuh,
-)
+from sentinel.api import routes
 from sentinel.clients.wazuh_api import WazuhApiClient
 from sentinel.clients.wazuh_indexer import WazuhIndexerClient
-from sentinel.core.config import Settings, get_settings
-from sentinel.core.errors import (
+from sentinel.config import Settings, get_settings
+from sentinel.db import create_database_engine, create_session_factory
+from sentinel.errors import (
     ConfigurationError,
     ConflictError,
     NotFoundError,
@@ -30,9 +24,8 @@ from sentinel.core.errors import (
     UpstreamResponseError,
     UpstreamTimeoutError,
 )
-from sentinel.core.logging import configure_logging
-from sentinel.db.session import create_database_engine, create_session_factory
-from sentinel.knowledge.embeddings import OllamaEmbeddingClient
+from sentinel.logging import configure_logging
+from sentinel.services.knowledge_vectors import OllamaEmbeddingClient
 
 logger = logging.getLogger(__name__)
 
@@ -209,12 +202,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.db_session_factory = None
     app.state.embedding_client = None
 
-    app.include_router(health.router, prefix="/api")
-    app.include_router(wazuh.router, prefix="/api")
-    app.include_router(events.router, prefix="/api")
-    app.include_router(endpoints.router, prefix="/api")
-    app.include_router(cases.router, prefix="/api")
-    app.include_router(knowledge.router, prefix="/api")
+    for router in (
+        routes.health_router,
+        routes.wazuh_router,
+        routes.events_router,
+        routes.endpoints_router,
+        routes.cases_router,
+        routes.knowledge_router,
+    ):
+        app.include_router(router, prefix="/api")
     _register_exception_handlers(app)
     return app
 

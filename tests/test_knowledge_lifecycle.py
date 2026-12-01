@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import func, select
 
-from sentinel.db.models import (
+from sentinel.models import (
     Case,
     Endpoint,
     Event,
@@ -17,12 +17,12 @@ from sentinel.db.models import (
     KnowledgeDocumentVersion,
     KnowledgeEmbeddingSet,
 )
-from sentinel.knowledge.service import (
+from sentinel.services.knowledge_admin import (
     delete_knowledge,
-    ingest_manifest,
     list_knowledge_versions,
     reindex_knowledge,
 )
+from sentinel.services.knowledge_ingest import ingest_manifest
 from tests.fakes import FakeEmbeddingClient
 
 

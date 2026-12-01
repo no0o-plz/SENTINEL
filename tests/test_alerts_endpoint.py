@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from sentinel.clients.types import SearchPage
-from sentinel.core.errors import UpstreamTimeoutError
+from sentinel.clients import SearchPage
+from sentinel.errors import UpstreamTimeoutError
 from tests.fakes import FakeWazuhIndexerClient
 
 ALERT = {

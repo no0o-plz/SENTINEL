@@ -31,11 +31,13 @@ from sqlalchemy.orm import (
     relationship as orm_relationship,
 )
 
-from sentinel.db.base import Base
-from sentinel.domain.cases import CaseSeverity, CaseStatus, FindingConfidence
-from sentinel.domain.knowledge import (
+from sentinel.db import Base
+from sentinel.enums import (
     KNOWLEDGE_EMBEDDING_DIMENSION,
+    CaseSeverity,
+    CaseStatus,
     EmbeddingSetStatus,
+    FindingConfidence,
     KnowledgeSourceType,
 )
 

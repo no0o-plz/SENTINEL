@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from sentinel.clients.wazuh_api import WazuhApiClient
-from sentinel.core.errors import (
+from sentinel.errors import (
     UpstreamAuthenticationError,
     UpstreamConnectionError,
     UpstreamResponseError,

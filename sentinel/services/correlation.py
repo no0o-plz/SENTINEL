@@ -5,10 +5,11 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
-from sentinel.db.models import Event
-from sentinel.domain.cases import FindingConfidence
+from sentinel.enums import FindingConfidence
+from sentinel.models import Event
+from sentinel.utils import as_utc
 
 
 @dataclass(frozen=True)
@@ -22,12 +23,6 @@ class CorrelationFinding:
     matched_event_ids: tuple[uuid.UUID, ...]
 
 
-def _as_utc(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value.astimezone(UTC)
-
-
 def _is_eligible(
     anchor: Event,
     candidate: Event,
@@ -37,14 +32,14 @@ def _is_eligible(
         return False
     if candidate.endpoint_id != anchor.endpoint_id:
         return False
-    delta = abs(_as_utc(candidate.event_time) - _as_utc(anchor.event_time))
+    delta = abs(as_utc(candidate.event_time) - as_utc(anchor.event_time))
     return delta <= window
 
 
 def _ordered(events: Sequence[Event]) -> list[Event]:
     return sorted(
         events,
-        key=lambda event: (_as_utc(event.event_time), str(event.id)),
+        key=lambda event: (as_utc(event.event_time), str(event.id)),
     )
 
 

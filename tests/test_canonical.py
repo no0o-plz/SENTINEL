@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sentinel.ingestion.normalization import (
+from sentinel.normalizers import (
     canonical_event_from_alert,
     canonical_event_from_sysmon,
 )

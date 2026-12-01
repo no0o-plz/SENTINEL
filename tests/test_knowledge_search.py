@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-from sentinel.db.models import (
+from sentinel.enums import KnowledgeSourceType
+from sentinel.models import (
     KnowledgeChunk,
     KnowledgeChunkEmbedding,
     KnowledgeDocument,
     KnowledgeDocumentVersion,
     KnowledgeEmbeddingSet,
 )
-from sentinel.domain.knowledge import KnowledgeSourceType
-from sentinel.knowledge.service import search_knowledge
+from sentinel.services.knowledge_query import search_knowledge
 from tests.fakes import FakeEmbeddingClient
 
 

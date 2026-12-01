@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from sentinel.knowledge.manifest import load_manifest
+from sentinel.services.knowledge_ingest import load_manifest
 
 
 def _write(path, documents):

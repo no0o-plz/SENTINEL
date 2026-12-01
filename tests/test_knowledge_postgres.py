@@ -13,13 +13,11 @@ from sqlalchemy import select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from sentinel.core.config import get_settings
-from sentinel.db.models import KnowledgeEmbeddingSet
-from sentinel.knowledge.service import (
-    ingest_manifest,
-    reindex_knowledge,
-    search_knowledge,
-)
+from sentinel.config import get_settings
+from sentinel.models import KnowledgeEmbeddingSet
+from sentinel.services.knowledge_admin import reindex_knowledge
+from sentinel.services.knowledge_ingest import ingest_manifest
+from sentinel.services.knowledge_query import search_knowledge
 from tests.fakes import FakeEmbeddingClient
 
 pytestmark = pytest.mark.postgres

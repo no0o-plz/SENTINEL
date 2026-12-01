@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from sentinel.knowledge.chunking import chunk_text, content_hash
+from sentinel.services.knowledge_vectors import chunk_text, content_hash
 
 
 def test_chunk_text_is_deterministic_and_overlaps() -> None:

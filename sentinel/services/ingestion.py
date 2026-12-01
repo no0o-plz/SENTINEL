@@ -3,20 +3,21 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from sentinel.clients.types import SearchPage
+from sentinel.clients import SearchPage
 from sentinel.clients.wazuh_indexer import WazuhIndexerClient
-from sentinel.db.models import Endpoint, Event
-from sentinel.domain.events import CanonicalEvent
-from sentinel.ingestion.normalization import (
+from sentinel.events import CanonicalEvent
+from sentinel.models import CaseEvidence, Endpoint, Event
+from sentinel.normalizers import (
     canonical_event_from_alert,
     canonical_event_from_sysmon,
 )
+from sentinel.utils import optional_as_utc
 
 
 @dataclass(frozen=True)
@@ -30,13 +31,6 @@ class IngestionResult:
     endpoints_created: int
     endpoints_updated: int
 
-
-def _as_utc(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    if value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value.astimezone(UTC)
 
 
 class IngestionService:
@@ -229,7 +223,7 @@ class IngestionService:
         if candidate.endpoint_hostname and not endpoint.hostname:
             endpoint.hostname = candidate.endpoint_hostname
 
-        last_seen = _as_utc(endpoint.last_seen_at)
+        last_seen = optional_as_utc(endpoint.last_seen_at)
         if last_seen is None or candidate.event_time > last_seen:
             endpoint.last_seen_at = candidate.event_time
 
@@ -262,3 +256,30 @@ class IngestionService:
             source_ip=candidate.source_ip,
             raw_json=candidate.raw_json,
         )
+
+
+async def purge_expired_events(
+    session: AsyncSession,
+    *,
+    retention_days: int,
+    now: datetime | None = None,
+) -> int:
+    """Delete expired events that are not linked to a case as evidence."""
+
+    if retention_days < 1:
+        raise ValueError("retention_days must be at least 1")
+
+    reference = now or datetime.now(UTC)
+    if reference.tzinfo is None:
+        reference = reference.replace(tzinfo=UTC)
+    cutoff = reference - timedelta(days=retention_days)
+
+    case_linked_event_ids = select(CaseEvidence.event_id)
+    result = await session.execute(
+        delete(Event).where(
+            Event.event_time < cutoff,
+            ~Event.id.in_(case_linked_event_ids),
+        )
+    )
+    await session.commit()
+    return result.rowcount or 0

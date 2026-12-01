@@ -10,9 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sentinel.clients.wazuh_api import WazuhApiClient
 from sentinel.clients.wazuh_indexer import WazuhIndexerClient
-from sentinel.core.config import Settings
-from sentinel.core.errors import ConfigurationError
-from sentinel.knowledge.embeddings import OllamaEmbeddingClient
+from sentinel.config import Settings
+from sentinel.errors import ConfigurationError
+from sentinel.services.knowledge_vectors import OllamaEmbeddingClient
 
 
 def get_app_settings(request: Request) -> Settings:

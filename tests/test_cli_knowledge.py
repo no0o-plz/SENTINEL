@@ -7,9 +7,9 @@ import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from sentinel import cli
-from sentinel.core.config import Settings
-from sentinel.db.base import Base
-from sentinel.knowledge.service import ingest_manifest
+from sentinel.config import Settings
+from sentinel.db import Base
+from sentinel.services.knowledge_ingest import ingest_manifest
 from tests.fakes import FakeEmbeddingClient
 
 

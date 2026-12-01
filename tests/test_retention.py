@@ -7,9 +7,9 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from sentinel.db.base import Base
-from sentinel.db.models import Case, CaseEvidence, Endpoint, Event
-from sentinel.ingestion.retention import purge_expired_events
+from sentinel.db import Base
+from sentinel.models import Case, CaseEvidence, Endpoint, Event
+from sentinel.services.ingestion import purge_expired_events
 
 NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
 

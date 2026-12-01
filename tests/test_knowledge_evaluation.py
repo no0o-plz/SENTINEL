@@ -4,12 +4,12 @@ import json
 
 import pytest
 
-from sentinel.knowledge.evaluation import (
+from sentinel.services.evaluation import (
     EvaluationQuestion,
     evaluate_retrieval,
     load_evaluation_dataset,
 )
-from sentinel.knowledge.service import ingest_manifest
+from sentinel.services.knowledge_ingest import ingest_manifest
 from tests.fakes import FakeEmbeddingClient
 
 
@@ -164,7 +164,7 @@ async def test_evaluate_retrieval_reports_recall_and_mrr(
 def test_repository_evaluation_assets_are_valid() -> None:
     from pathlib import Path
 
-    from sentinel.knowledge.manifest import load_manifest
+    from sentinel.services.knowledge_ingest import load_manifest
 
     root = Path(__file__).resolve().parents[1] / "evaluation"
     entries = load_manifest(root / "corpus" / "manifest.json", max_entries=1000)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sentinel.clients.types import SearchPage
+from sentinel.clients import SearchPage
 from tests.fakes import FakeWazuhIndexerClient
 
 SYSMON_HIT = {
