@@ -4,9 +4,7 @@ SENTINEL is a local-first, AI-assisted security investigation platform built on 
 
 ## The wish
 
-I wish my Wazuh alerts came with an investigation narrative I could defend in a
-post-incident review—one that shows its evidence, admits uncertainty, and never invents an
-IOC.
+I wish AI-powered cybersecurity tools weren't so expensive. So, I decided to build my own: SENTINEL AI. It combines the free, open-source SIEM Wazuh with a locally powered LLM using Ollama and RAG for context-aware investigations."
 
 SENTINEL turns that wish into a bounded workflow: deterministic evidence collection, local
 knowledge retrieval, schema-validated model output, reference verification, and an analyst
