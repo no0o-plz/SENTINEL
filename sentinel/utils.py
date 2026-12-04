@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlparse
+
+from sentinel.errors import ConfigurationError
 
 
 def as_utc(value: datetime) -> datetime:
@@ -48,3 +51,19 @@ def resolve_time_range(
     if resolved_end - resolved_start > timedelta(hours=max_hours):
         raise ValueError(f"time range must not exceed {max_hours} hours")
     return resolved_start, resolved_end
+
+
+def normalize_ollama_base_url(value: str) -> str:
+    normalized = value.strip().rstrip("/")
+    parsed = urlparse(normalized)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise ConfigurationError("Ollama base URL must use http or https")
+    if parsed.scheme == "http" and parsed.hostname not in {
+        "127.0.0.1",
+        "localhost",
+        "::1",
+    }:
+        raise ConfigurationError(
+            "Ollama base URL must use HTTPS unless it is a loopback address"
+        )
+    return normalized

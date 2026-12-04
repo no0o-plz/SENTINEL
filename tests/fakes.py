@@ -80,3 +80,35 @@ class FakeEmbeddingClient:
 
     async def aclose(self) -> None:
         pass
+
+
+class FakeChatClient:
+    def __init__(
+        self,
+        *,
+        content: str | None = None,
+        contents: list[str] | None = None,
+        error: Exception | None = None,
+        model: str = "fake-chat",
+    ) -> None:
+        self.content = content
+        self.contents = list(contents) if contents is not None else None
+        self.error = error
+        self.model = model
+        self.calls: list[dict[str, Any]] = []
+
+    async def generate_json(self, **kwargs: Any) -> str:
+        self.calls.append(kwargs)
+        if self.error is not None:
+            raise self.error
+        if self.contents is not None:
+            idx = len(self.calls) - 1
+            if idx < len(self.contents):
+                return self.contents[idx]
+            return self.contents[-1]
+        if self.content is None:
+            raise AssertionError("FakeChatClient content was not configured")
+        return self.content
+
+    async def aclose(self) -> None:
+        pass

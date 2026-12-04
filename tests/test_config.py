@@ -124,3 +124,34 @@ def test_knowledge_chunk_overlap_must_be_smaller_than_chunk() -> None:
             knowledge_chunk_chars=100,
             knowledge_chunk_overlap=100,
         )
+
+
+def test_env_example_investigation_defaults_match_settings() -> None:
+    env_values: dict[str, str] = {}
+    env_path = Path(__file__).resolve().parents[1] / ".env.example"
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        key, separator, value = stripped.partition("=")
+        if separator:
+            env_values[key.strip()] = value.strip()
+
+    keys = (
+        "OLLAMA_GENERATION_MODEL",
+        "OLLAMA_GENERATION_TIMEOUT_SECONDS",
+        "INVESTIGATION_MAX_EVENTS",
+        "INVESTIGATION_MAX_FINDINGS",
+        "INVESTIGATION_MAX_KNOWLEDGE_CHUNKS",
+        "INVESTIGATION_MAX_FIELD_CHARS",
+        "INVESTIGATION_MAX_PACKET_CHARS",
+        "INVESTIGATION_MAX_OUTPUT_CHARS",
+        "INVESTIGATION_NUM_CTX",
+        "INVESTIGATION_NUM_PREDICT",
+    )
+    for key in keys:
+        default = Settings.model_fields[key.lower()].default
+        if isinstance(default, float):
+            assert float(env_values[key]) == default
+        else:
+            assert env_values[key] == str(default)

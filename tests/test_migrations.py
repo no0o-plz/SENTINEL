@@ -41,6 +41,7 @@ def test_alembic_migration_creates_tables(tmp_path, monkeypatch) -> None:
         "cases",
         "case_evidence",
         "case_findings",
+        "case_reports",
     } <= tables
     assert {"process_guid", "parent_process_guid", "parent_process_id"} <= (
         event_columns
@@ -77,6 +78,7 @@ def test_knowledge_migration_upgrades_and_downgrades(tmp_path, monkeypatch) -> N
             "knowledge_chunks",
             "knowledge_embedding_sets",
             "knowledge_chunk_embeddings",
+            "case_reports",
         } <= tables
         assert "uq_knowledge_versions_current" in indexes
         assert "uq_knowledge_embedding_sets_active" in indexes
@@ -92,5 +94,6 @@ def test_knowledge_migration_upgrades_and_downgrades(tmp_path, monkeypatch) -> N
             }
         assert "knowledge_documents" not in downgraded_tables
         assert "knowledge_chunk_embeddings" not in downgraded_tables
+        assert "case_reports" not in downgraded_tables
     finally:
         get_settings.cache_clear()

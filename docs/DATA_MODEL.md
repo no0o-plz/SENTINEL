@@ -63,6 +63,23 @@ Unique per `(case_id, event_id)`.
 
 Findings are append-only correlation records. Evidence links are idempotent.
 
+## Case reports
+- id
+- case_id
+- generated_at
+- model_name
+- prompt_version
+- packet_hash
+- validation_status (`validated`, `rejected`, `failed`)
+- report_json (validated reports only)
+- error_summary (safe failure summary; no raw invalid output)
+- analyst_verdict (`confirmed`, `disputed`, `inconclusive`, or null)
+- analyst_note (optional, bounded)
+
+Report content is immutable. Only validated reports are returned by the latest-report endpoint.
+Attempt history is metadata-only and includes rejected/failed attempts without exposing invalid
+model output. Analyst verdicts annotate the latest validated report and do not alter report JSON.
+
 ## Knowledge documents
 - id
 - source_key (stable logical identity, unique)
@@ -123,12 +140,23 @@ Unique per `(chunk_id, embedding_set_id)`. PostgreSQL uses an HNSW index with
 model and dimension.
 
 ## Reports
+Table: `case_reports`.
+
 - id
 - case_id
 - generated_at
 - model_name
+- prompt_version
+- packet_hash
 - report_json
-- validation_status
+- validation_status (`validated`, `rejected`, `failed`)
+- error_summary
+
+Reports are immutable audit records. A successful investigation stores the validated
+structured report JSON. Rejected output stores only a safe validation summary, never the raw
+model output. Failed upstream calls store a safe error summary. `report_json` is null for
+non-validated rows. `GET /api/cases/{case_id}/report` returns only the latest validated row.
+Deleting a case cascades to its reports; deleting knowledge never deletes reports.
 
 Use migrations. Keep raw evidence immutable; corrections belong in normalized fields or annotations. Add indexes for event_time, endpoint_id, source_event_id, process GUIDs, and case relationships. Apply configurable retention and access controls. Retention skips events linked to a case so case evidence is not silently deleted.
 

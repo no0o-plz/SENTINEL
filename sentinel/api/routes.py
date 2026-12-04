@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sentinel.api.deps import (
+    ChatClientDep,
     DatabaseSessionDep,
     EmbeddingClientDep,
     SettingsDep,
@@ -33,7 +35,7 @@ from sentinel.api.params import (
     resolve_time_range,
     validate_limit,
 )
-from sentinel.models import Case, Endpoint, Event
+from sentinel.models import Case, CaseReport, Endpoint, Event
 from sentinel.normalizers import (
     normalize_agent,
     normalize_alert_hit,
@@ -52,22 +54,41 @@ from sentinel.schemas import (
     CaseFindingRead,
     CaseListResponse,
     CaseRead,
+    CaseReportAttempt,
+    CaseReportHistoryResponse,
+    CaseReportRead,
     CaseTimelineResponse,
     EndpointRecord,
     EndpointsResponse,
     HealthResponse,
+    InvestigationReport,
     KnowledgeDocumentListResponse,
     KnowledgeDocumentRead,
     KnowledgeSearchItem,
     KnowledgeSearchResponse,
     Pagination,
+    ReportVerdictUpdate,
     SysmonRecord,
     SysmonResponse,
     TimelineItem,
 )
 from sentinel.services import cases as case_service
+from sentinel.services.investigation import (
+    get_latest_case_report,
+    investigate_case,
+)
 from sentinel.services.knowledge_admin import list_knowledge_documents
 from sentinel.services.knowledge_query import search_knowledge
+
+# Per-case concurrency lock: prevents parallel investigate calls for the same case.
+_investigate_locks: dict[uuid.UUID, asyncio.Lock] = {}
+
+
+def _get_investigate_lock(case_id: uuid.UUID) -> asyncio.Lock:
+    if case_id not in _investigate_locks:
+        _investigate_locks[case_id] = asyncio.Lock()
+    return _investigate_locks[case_id]
+
 
 health_router = APIRouter(tags=["health"])
 wazuh_router = APIRouter(tags=["wazuh"])
@@ -113,6 +134,49 @@ def _case_detail(case: Case) -> CaseDetail:
     )
 
 
+def _report_read(report: CaseReport) -> CaseReportRead:
+    if report.report_json is None:
+        raise HTTPException(status_code=500, detail="Report is unavailable")
+    return CaseReportRead(
+        id=report.id,
+        case_id=report.case_id,
+        generated_at=report.generated_at,
+        model_name=report.model_name,
+        prompt_version=report.prompt_version,
+        packet_hash=report.packet_hash,
+        validation_status=report.validation_status,
+        analyst_verdict=report.analyst_verdict,
+        analyst_note=report.analyst_note,
+        report=InvestigationReport.model_validate(report.report_json),
+    )
+
+
+def _attempt_failure_reason(
+    validation_status: str,
+    error_summary: str | None,
+) -> str | None:
+    summary = (error_summary or "").casefold()
+    if validation_status == "rejected":
+        if "evidence outside the packet" in summary:
+            return "Output cited an evidence reference outside the bounded packet."
+        if "knowledge outside the packet" in summary:
+            return "Output cited a knowledge reference outside the bounded packet."
+        if "report schema" in summary:
+            return "Output did not match the report schema."
+        if "size limit" in summary:
+            return "Output exceeded the configured size limit."
+        return "Output was rejected by validation."
+    if validation_status == "failed":
+        if "timed out" in summary:
+            return "Model request timed out."
+        if "status 404" in summary:
+            return "Configured model was unavailable."
+        if "connect" in summary or "connection" in summary:
+            return "Model endpoint was unreachable."
+        return "Generation failed before validation."
+    return None
+
+
 def _timeline_item(event: Event, evidence) -> TimelineItem:
     return TimelineItem(
         event_id=event.id,
@@ -139,7 +203,11 @@ def _timeline_item(event: Event, evidence) -> TimelineItem:
 
 # --- health ---
 @health_router.get("/health", response_model=HealthResponse)
-async def health(settings: SettingsDep) -> HealthResponse:
+async def health(request: Request, settings: SettingsDep) -> HealthResponse:
+    chat_client = getattr(request.app.state, "chat_client", None)
+    generation_model_available: bool | None = None
+    if chat_client is not None:
+        generation_model_available = await chat_client.check_generation_readiness()
     return HealthResponse(
         status="ok",
         app=settings.app_name,
@@ -148,6 +216,7 @@ async def health(settings: SettingsDep) -> HealthResponse:
         wazuh_api_configured=settings.wazuh_api_configured(),
         wazuh_indexer_configured=settings.wazuh_indexer_configured(),
         database_configured=settings.database_configured(),
+        generation_model_available=generation_model_available,
     )
 
 
@@ -426,6 +495,117 @@ async def correlate_case(
     )
     case = await case_service.get_case(session, case_id)
     return _case_detail(case)
+
+
+@cases_router.post(
+    "/cases/{case_id}/investigate",
+    response_model=CaseReportRead,
+    status_code=201,
+)
+async def investigate_case_route(
+    case_id: uuid.UUID,
+    settings: SettingsDep,
+    session: DatabaseSessionDep,
+    embedder: EmbeddingClientDep,
+    chat_client: ChatClientDep,
+) -> CaseReportRead:
+    lock = _get_investigate_lock(case_id)
+    if lock.locked():
+        raise HTTPException(
+            status_code=409,
+            detail="An investigation is already running for this case.",
+        )
+    async with lock:
+        try:
+            report = await investigate_case(
+                session,
+                case_id=case_id,
+                settings=settings,
+                embedder=embedder,
+                chat_client=chat_client,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _report_read(report)
+
+
+@cases_router.get("/cases/{case_id}/report", response_model=CaseReportRead)
+async def get_case_report(
+    case_id: uuid.UUID,
+    session: DatabaseSessionDep,
+) -> CaseReportRead:
+    report = await get_latest_case_report(session, case_id=case_id)
+    return _report_read(report)
+
+
+@cases_router.patch(
+    "/cases/{case_id}/report",
+    response_model=CaseReportRead,
+)
+async def update_report_verdict(
+    case_id: uuid.UUID,
+    payload: ReportVerdictUpdate,
+    session: DatabaseSessionDep,
+) -> CaseReportRead:
+    report = await get_latest_case_report(session, case_id=case_id)
+    report.analyst_verdict = payload.analyst_verdict.value
+    report.analyst_note = payload.analyst_note
+    await session.commit()
+    await session.refresh(report)
+    return _report_read(report)
+
+
+@cases_router.get(
+    "/cases/{case_id}/reports",
+    response_model=CaseReportHistoryResponse,
+)
+async def list_case_report_history(
+    case_id: uuid.UUID,
+    session: DatabaseSessionDep,
+    limit: LimitParam = 20,
+    offset: OffsetParam = 0,
+) -> CaseReportHistoryResponse:
+    validate_limit(limit, max_page_size=100)
+    total = await session.scalar(
+        select(func.count())
+        .select_from(CaseReport)
+        .where(CaseReport.case_id == case_id)
+    ) or 0
+    statement = (
+        select(CaseReport)
+        .where(CaseReport.case_id == case_id)
+        .order_by(CaseReport.generated_at.desc(), CaseReport.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    rows = list((await session.execute(statement)).scalars().all())
+    items = [
+        CaseReportAttempt(
+            id=row.id,
+            case_id=row.case_id,
+            generated_at=row.generated_at,
+            model_name=row.model_name,
+            prompt_version=row.prompt_version,
+            packet_hash=row.packet_hash,
+            validation_status=row.validation_status,
+            analyst_verdict=row.analyst_verdict,
+            has_report=row.report_json is not None,
+            failure_reason=_attempt_failure_reason(
+                row.validation_status,
+                row.error_summary,
+            ),
+        )
+        for row in rows
+    ]
+    return CaseReportHistoryResponse(
+        items=items,
+        pagination=Pagination(
+            limit=limit,
+            offset=offset,
+            total=total,
+            returned=len(items),
+        ),
+    )
 
 
 # --- knowledge ---

@@ -6,7 +6,6 @@ import hashlib
 import math
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from urllib.parse import urlparse
 
 import httpx
 from sqlalchemy import select
@@ -15,13 +14,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sentinel.config import Settings
 from sentinel.enums import EmbeddingSetStatus
 from sentinel.errors import (
-    ConfigurationError,
     UpstreamAuthenticationError,
     UpstreamConnectionError,
     UpstreamResponseError,
     UpstreamTimeoutError,
 )
 from sentinel.models import KnowledgeEmbeddingSet
+from sentinel.utils import normalize_ollama_base_url
 
 
 @dataclass(frozen=True)
@@ -41,22 +40,6 @@ class EmbeddingSpec:
             model=settings.ollama_embedding_model,
             dimension=settings.knowledge_embedding_dim,
         )
-
-
-def _normalize_base_url(value: str) -> str:
-    normalized = value.strip().rstrip("/")
-    parsed = urlparse(normalized)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ConfigurationError("Ollama base URL must use http or https")
-    if parsed.scheme == "http" and parsed.hostname not in {
-        "127.0.0.1",
-        "localhost",
-        "::1",
-    }:
-        raise ConfigurationError(
-            "Ollama base URL must use HTTPS unless it is a loopback address"
-        )
-    return normalized
 
 
 def cosine_similarity(left: list[float], right: list[float]) -> float:
@@ -82,7 +65,7 @@ class OllamaEmbeddingClient:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._spec = EmbeddingSpec(model=model, dimension=dimension)
-        self._base_url = _normalize_base_url(base_url)
+        self._base_url = normalize_ollama_base_url(base_url)
         self._batch_size = batch_size
         self._client = httpx.AsyncClient(
             base_url=self._base_url,

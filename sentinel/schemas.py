@@ -4,11 +4,23 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
-from sentinel.enums import CaseSeverity, CaseStatus, KnowledgeSourceType
+from sentinel.enums import (
+    AnalystVerdict,
+    CaseSeverity,
+    CaseStatus,
+    KnowledgeSourceType,
+    ReportValidationStatus,
+)
 
 
 # --- common ---
@@ -94,6 +106,7 @@ class HealthResponse(BaseModel):
     wazuh_api_configured: bool
     wazuh_indexer_configured: bool
     database_configured: bool
+    generation_model_available: bool | None = None
 
 
 # --- sysmon ---
@@ -318,4 +331,85 @@ class KnowledgeDocumentRead(BaseModel):
 
 class KnowledgeDocumentListResponse(BaseModel):
     items: list[KnowledgeDocumentRead]
+    pagination: Pagination
+
+
+# --- investigation reports ---
+ReportText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=2000),
+]
+ReportSummary = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=4000),
+]
+
+
+class InvestigationReport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    summary: ReportSummary
+    observed_facts: list[ReportText] = Field(min_length=1, max_length=50)
+    interpretations: list[ReportText] = Field(max_length=50)
+    hypotheses: list[ReportText] = Field(max_length=50)
+    evidence_references: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    possible_techniques: list[ReportText] = Field(max_length=50)
+    recommendations: list[ReportText] = Field(max_length=50)
+    unknowns: list[ReportText] = Field(max_length=50)
+    knowledge_references: list[uuid.UUID] = Field(max_length=50)
+
+
+class CaseReportRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: uuid.UUID
+    case_id: uuid.UUID
+    generated_at: datetime
+    model_name: str
+    prompt_version: str
+    packet_hash: str
+    validation_status: ReportValidationStatus
+    analyst_verdict: AnalystVerdict | None = None
+    analyst_note: str | None = None
+    report: InvestigationReport
+
+
+class ReportVerdictUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    analyst_verdict: AnalystVerdict
+    analyst_note: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("analyst_note")
+    @classmethod
+    def _note_not_blank(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped or None
+
+
+class CaseReportAttempt(BaseModel):
+    """Read-only audit record for a single report attempt.
+
+    Never exposes report_json or raw error_summary content. ``failure_reason`` is
+    a sanitized category derived from the stored error summary.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: uuid.UUID
+    case_id: uuid.UUID
+    generated_at: datetime
+    model_name: str
+    prompt_version: str
+    packet_hash: str
+    validation_status: ReportValidationStatus
+    analyst_verdict: AnalystVerdict | None = None
+    has_report: bool
+    failure_reason: str | None = None
+
+
+class CaseReportHistoryResponse(BaseModel):
+    items: list[CaseReportAttempt]
     pagination: Pagination

@@ -40,3 +40,15 @@ class EmbeddingSetStatus(StrEnum):
     ACTIVE = "active"
     FAILED = "failed"
     RETIRED = "retired"
+
+
+class ReportValidationStatus(StrEnum):
+    VALIDATED = "validated"
+    REJECTED = "rejected"
+    FAILED = "failed"
+
+
+class AnalystVerdict(StrEnum):
+    CONFIRMED = "confirmed"
+    DISPUTED = "disputed"
+    INCONCLUSIVE = "inconclusive"

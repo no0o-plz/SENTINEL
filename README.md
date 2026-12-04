@@ -1,8 +1,28 @@
 # SENTINEL AI
 
-SENTINEL is a local-first, AI-assisted security investigation platform built on top of an existing Wazuh deployment.
+SENTINEL is a local-first, AI-assisted security investigation platform built on top of an existing Wazuh deployment. It is designed for a controlled lab and hackathon demo, not production use.
 
-Milestones 1–4 provide a FastAPI backend that can:
+## The wish
+
+I wish my Wazuh alerts came with an investigation narrative I could defend in a
+post-incident review—one that shows its evidence, admits uncertainty, and never invents an
+IOC.
+
+SENTINEL turns that wish into a bounded workflow: deterministic evidence collection, local
+knowledge retrieval, schema-validated model output, reference verification, and an analyst
+verdict that never rewrites the generated report.
+
+## Built with IBM Bob
+
+IBM Bob was used across three working sessions for repository review, implementation
+planning, and AI/frontend integration. Bob made 295 tool calls and drove the frontend AI
+integration plus backend report-readiness, retry, history, and analyst-verdict work. The
+human review focused on security boundaries, validation behavior, and test verification.
+
+See [`docs/BUILDING_WITH_BOB.md`](docs/BUILDING_WITH_BOB.md) for the sanitized build record
+and contribution details.
+
+Milestones 1–7 provide a FastAPI backend and a React investigation workspace that can:
 
 - Report application health.
 - Retrieve Wazuh agents through the Wazuh Manager API.
@@ -17,9 +37,19 @@ Milestones 1–4 provide a FastAPI backend that can:
 - Search knowledge with Ollama embeddings and list document provenance.
 - List, delete, and safely reindex knowledge without disrupting the active set.
 - Evaluate retrieval quality separately from unit tests.
+- Generate bounded, grounded AI investigation reports from case evidence and retrieved knowledge.
+- Validate report structure and reject fabricated evidence or knowledge references.
+- Retry once after a validation failure and keep immutable report history for each case.
+- Record analyst verdicts without altering the generated report content.
+- Report generation-model readiness through `/api/health`.
+- Present endpoints, alerts, cases, timelines, evidence, knowledge, and reports in a browser.
+- Clearly separate source facts, deterministic findings, and advisory AI interpretation.
 
-Wazuh access remains read-only. M3 and M4 write only to the local PostgreSQL database.
-No LLM generation, frontend, or response actions are included yet.
+Wazuh access remains read-only. Local writes are limited to the PostgreSQL database.
+AI output is advisory only; no automated response actions are included.
+
+Current verification results, known limitations, and the security posture are documented in
+[`docs/STATUS.md`](docs/STATUS.md).
 
 ## Current infrastructure
 
@@ -40,9 +70,11 @@ alerts through the Indexer client while keeping Wazuh credentials server-side.
 ## Requirements
 
 - Python 3.11 or newer.
+- Node.js 22.12 or newer and npm for the frontend.
 - PostgreSQL 14 or newer with the `vector` extension for canonical events and
   knowledge embeddings.
 - Ollama with an embedding model such as `nomic-embed-text` for knowledge search.
+- Ollama with a generation model such as `qwen2.5:3b` for advisory investigation reports.
 - Network access from the backend to the Wazuh API (port 55000) and Wazuh Indexer
   (port 9200).
 - CA certificate files if the lab uses self-signed TLS certificates.
@@ -99,7 +131,17 @@ Configuration is loaded with Pydantic Settings from environment variables and `.
 | `CASE_MAX_EVIDENCE` | No | Maximum evidence links per case, default `1000`. |
 | `OLLAMA_BASE_URL` | For knowledge search | Ollama base URL. HTTP is allowed only for loopback; remote hosts require HTTPS. |
 | `OLLAMA_EMBEDDING_MODEL` | No | Embedding model, default `nomic-embed-text`. |
+| `OLLAMA_GENERATION_MODEL` | For investigation routes | Generation model, default `qwen2.5:3b`. |
 | `OLLAMA_TIMEOUT_SECONDS` | No | Embedding request timeout, default `30`. |
+| `OLLAMA_GENERATION_TIMEOUT_SECONDS` | No | Generation request timeout, default `600`. |
+| `INVESTIGATION_MAX_EVENTS` | No | Maximum evidence events in an investigation packet, default `30`. |
+| `INVESTIGATION_MAX_FINDINGS` | No | Maximum findings in a packet, default `15`. |
+| `INVESTIGATION_MAX_KNOWLEDGE_CHUNKS` | No | Maximum retrieved knowledge chunks, default `4`. |
+| `INVESTIGATION_MAX_FIELD_CHARS` | No | Per-field packet truncation limit, default `1000`. |
+| `INVESTIGATION_MAX_PACKET_CHARS` | No | Maximum serialized packet size, default `8000`. |
+| `INVESTIGATION_MAX_OUTPUT_CHARS` | No | Maximum model output size, default `12000`. |
+| `INVESTIGATION_NUM_CTX` | No | Ollama context window for generation, default `8192`. |
+| `INVESTIGATION_NUM_PREDICT` | No | Maximum generated tokens, default `1200`. |
 | `KNOWLEDGE_EMBEDDING_DIM` | No | Embedding dimension, default `768`; must match the model. |
 | `KNOWLEDGE_EMBED_BATCH_SIZE` | No | Embedding batch size, default `16`. |
 | `KNOWLEDGE_CHUNK_CHARS` | No | Maximum chunk size, default `1200`. |
@@ -124,15 +166,47 @@ alembic current
 ```
 
 The migrations create `endpoints`, `events`, `cases`, `case_evidence`, `case_findings`,
-`knowledge_documents`, `knowledge_document_versions`, `knowledge_chunks`,
+`case_reports`, `knowledge_documents`, `knowledge_document_versions`, `knowledge_chunks`,
 `knowledge_embedding_sets`, `knowledge_chunk_embeddings`, and `alembic_version`.
 PostgreSQL migrations enable the `vector` extension and create an HNSW cosine index.
 Tests apply the same migrations to temporary SQLite databases.
 
-## Run
+For local UI or RAG experiments without PostgreSQL, a throwaway SQLite database is
+supported. This is not a production configuration:
 
 ```bash
+export DATABASE_URL=sqlite+aiosqlite:////tmp/sentinel-dev.sqlite3
+alembic upgrade head
+sentinel ingest-knowledge --manifest evaluation/corpus/manifest.json
+uvicorn sentinel.main:app --host 127.0.0.1 --port 8000
+```
+
+## Run
+
+Build the frontend first, then start FastAPI. When `frontend/dist/index.html` exists the
+backend serves the single-page app at `/` and keeps all API routes under `/api`.
+
+```bash
+cd frontend
+nvm use  # optional, uses frontend/.nvmrc
+npm install
+npm run build
+cd ..
 uvicorn sentinel.main:app --host 0.0.0.0 --port 8000
+```
+
+For frontend development, run Vite and FastAPI together. Vite proxies `/api` to
+`http://127.0.0.1:8000` by default; override the target with
+`VITE_API_PROXY_TARGET` if needed.
+
+```bash
+# terminal 1
+uvicorn sentinel.main:app --host 127.0.0.1 --port 8000
+
+# terminal 2
+cd frontend
+nvm use  # optional, uses frontend/.nvmrc
+npm run dev
 ```
 
 Health check:
@@ -295,6 +369,7 @@ validated by tests but evaluated separately from unit tests:
 pytest -q
 ruff check .
 sentinel evaluate-knowledge --dataset evaluation/retrieval_questions.json
+cd frontend && npm run typecheck && npm test && npm run build
 ```
 
 Live PostgreSQL/pgvector and Ollama verification requires configured services and is reported
@@ -305,6 +380,54 @@ temporary database; it never uses `DATABASE_URL`:
 SENTINEL_TEST_POSTGRES_ADMIN_URL="postgresql+asyncpg://USER:PASSWORD@HOST:5432/postgres" \
   pytest -m postgres
 ```
+
+For an end-to-end local check with real Ollama, a temporary SQLite database, corpus
+ingestion, retrieval evaluation, and an M5 investigation:
+
+```bash
+python scripts/live_rag_smoke.py
+```
+
+The script uses the default local Ollama models, prints a JSON summary, and removes its
+temporary database. To run against an existing PostgreSQL database instead:
+
+```bash
+export DATABASE_URL=postgresql+asyncpg://...
+python scripts/live_rag_smoke.py --use-env-database
+```
+
+## AI-assisted investigations
+
+After creating a case and linking evidence, request a bounded advisory report:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/cases/CASE_ID/investigate
+curl http://127.0.0.1:8000/api/cases/CASE_ID/report
+```
+
+The report separates observed facts, interpretations, hypotheses, recommendations, and
+unknowns. A case must have at least one linked evidence event. The model must return every
+report field, at least one observed fact and evidence reference, and only evidence or
+knowledge IDs present in the bounded packet. The latest validated report is returned;
+failed or rejected attempts are retained for audit but are not exposed as reports.
+
+Validation failures are retried once with the same packet. Investigation is serialized per
+case, so a concurrent request returns `409`. Report attempt history is metadata-only:
+
+```bash
+curl http://127.0.0.1:8000/api/cases/CASE_ID/reports
+```
+
+Analysts can annotate the latest validated report without changing its content:
+
+```bash
+curl -X PATCH http://127.0.0.1:8000/api/cases/CASE_ID/report \
+  -H 'Content-Type: application/json' \
+  -d '{"analyst_verdict":"confirmed"}'
+```
+
+`GET /api/health` reports `generation_model_available` by checking Ollama for the configured
+generation model.
 
 ## Security notes
 
@@ -322,8 +445,18 @@ SENTINEL_TEST_POSTGRES_ADMIN_URL="postgresql+asyncpg://USER:PASSWORD@HOST:5432/p
   allowed extensions, and path-traversal checks.
 - Multi-user authentication is not implemented yet. Keep the API on a trusted lab network.
 - Correlation rules are deterministic and explainable; no model decides facts.
+- Investigation prompts treat telemetry and knowledge as untrusted data; model output is
+  schema-validated and every evidence/knowledge reference is checked against the packet.
+- Model output is advisory and cannot execute commands or trigger response actions.
+- Failed and rejected investigation attempts are recorded without storing invalid output.
 
-## Not implemented yet
+## Status and limitations
 
-LLM investigation/generation, React frontend, multi-user access control, and automated
-response actions. M5 has not started.
+This is a hackathon and lab project, not a production system. Multi-user access control,
+global rate limiting, automated response actions, and answer-quality/prompt-injection
+evaluation are not implemented yet. See [`docs/STATUS.md`](docs/STATUS.md) for the current
+verification results and known gaps.
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).

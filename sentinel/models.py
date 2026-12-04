@@ -39,6 +39,7 @@ from sentinel.enums import (
     EmbeddingSetStatus,
     FindingConfidence,
     KnowledgeSourceType,
+    ReportValidationStatus,
 )
 
 _KNOWLEDGE_SOURCE_TYPE_SQL = ", ".join(
@@ -181,6 +182,10 @@ class Case(Base):
         back_populates="case",
         cascade="all, delete-orphan",
     )
+    reports: Mapped[list[CaseReport]] = orm_relationship(
+        back_populates="case",
+        cascade="all, delete-orphan",
+    )
 
 
 class CaseEvidence(Base):
@@ -257,6 +262,51 @@ class CaseFinding(Base):
 
     case: Mapped[Case] = orm_relationship(back_populates="findings")
     anchor_event: Mapped[Event] = orm_relationship(back_populates="findings")
+
+
+class CaseReport(Base):
+    __tablename__ = "case_reports"
+    __table_args__ = (
+        CheckConstraint(
+            "validation_status IN ('validated','rejected','failed')",
+            name="ck_case_reports_validation_status",
+        ),
+        CheckConstraint(
+            "analyst_verdict IS NULL OR analyst_verdict IN ('confirmed','disputed','inconclusive')",
+            name="ck_case_reports_analyst_verdict",
+        ),
+        Index("ix_case_reports_case_generated", "case_id", "generated_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, default=uuid.uuid4
+    )
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("cases.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    generated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    model_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    prompt_version: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="1", server_default="1"
+    )
+    packet_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    validation_status: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default=ReportValidationStatus.VALIDATED.value,
+        server_default=ReportValidationStatus.VALIDATED.value,
+    )
+    report_json: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    error_summary: Mapped[str | None] = mapped_column(String(255))
+    analyst_verdict: Mapped[str | None] = mapped_column(String(32))
+    analyst_note: Mapped[str | None] = mapped_column(String(1000))
+
+    case: Mapped[Case] = orm_relationship(back_populates="reports")
 
 
 class KnowledgeDocument(Base):

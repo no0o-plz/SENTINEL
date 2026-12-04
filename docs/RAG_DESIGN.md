@@ -37,7 +37,7 @@ partial embeddings, and preserves the old active set.
 3. Embed the query with the configured Ollama model.
 4. Retrieve a small set of relevant current-version knowledge chunks.
 5. Send evidence and knowledge as clearly separated, labelled sections.
-6. Require the model to cite evidence IDs and knowledge source keys separately.
+6. Require the model to cite evidence IDs and knowledge chunk IDs separately.
 
 Search returns raw cosine similarity, not confidence percentages. An optional
 `min_similarity` threshold filters weak matches, but does not change the score.
@@ -58,8 +58,30 @@ sentinel ingest-knowledge --manifest evaluation/corpus/manifest.json
 sentinel evaluate-knowledge --dataset evaluation/retrieval_questions.json
 ```
 
-The evaluation reports recall@k and mean reciprocal rank. It validates whether the
-expected source document appears in the top results; it does not judge generated
-answer quality. Answer-level tests should separately check whether responses
-distinguish facts from hypotheses, cite only supplied evidence IDs, identify missing
-context, and avoid unsupported attribution.
+For a one-command live check that uses temporary SQLite, ingests the bundled corpus,
+evaluates retrieval, and runs an M5 investigation against local Ollama:
+
+```bash
+python scripts/live_rag_smoke.py
+```
+
+Add `--use-env-database` to target the configured `DATABASE_URL` instead of a temporary
+SQLite database.
+
+For a temporary live check without PostgreSQL, point `DATABASE_URL` at a throwaway
+SQLite database before running migrations, ingestion, and evaluation:
+
+```bash
+export DATABASE_URL=sqlite+aiosqlite:////tmp/sentinel-rag.sqlite3
+alembic upgrade head
+sentinel ingest-knowledge --manifest evaluation/corpus/manifest.json
+sentinel evaluate-knowledge --dataset evaluation/retrieval_questions.json
+```
+
+PostgreSQL with pgvector remains the production target. The evaluation reports recall@k
+and mean reciprocal rank. It validates whether the expected source document appears in
+the top results; it does not judge free-form answer quality. M5 additionally enforces a
+complete report schema, at least one observed fact and evidence reference for cases with
+evidence, refusal to investigate a packet with no evidence, and exact reference checks
+against the supplied packet. These checks reject malformed or ungrounded output but do not
+replace human review of interpretation quality.

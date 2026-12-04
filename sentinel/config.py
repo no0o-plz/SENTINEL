@@ -57,7 +57,23 @@ class Settings(BaseSettings):
 
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_embedding_model: str = "nomic-embed-text"
+    ollama_generation_model: str = "qwen2.5:3b"
     ollama_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
+    ollama_generation_timeout_seconds: float = Field(
+        default=600.0, gt=0, le=600
+    )
+    investigation_max_events: int = Field(default=30, ge=1, le=1000)
+    investigation_max_findings: int = Field(default=15, ge=1, le=200)
+    investigation_max_knowledge_chunks: int = Field(default=4, ge=0, le=20)
+    investigation_max_field_chars: int = Field(default=1000, ge=100, le=10000)
+    investigation_max_packet_chars: int = Field(
+        default=8000, ge=1000, le=500000
+    )
+    investigation_max_output_chars: int = Field(
+        default=12000, ge=1000, le=100000
+    )
+    investigation_num_ctx: int = Field(default=8192, ge=512, le=32768)
+    investigation_num_predict: int = Field(default=1200, ge=64, le=8192)
     knowledge_embedding_dim: int = Field(default=768, ge=1, le=4096)
     knowledge_embed_batch_size: int = Field(default=16, ge=1, le=128)
     knowledge_chunk_chars: int = Field(default=1200, ge=100, le=8000)
@@ -151,6 +167,13 @@ class Settings(BaseSettings):
     def _embedding_model_not_blank(cls, value: object) -> str:
         if not isinstance(value, str) or not value.strip():
             raise ValueError("OLLAMA_EMBEDDING_MODEL must not be blank")
+        return value.strip()
+
+    @field_validator("ollama_generation_model", mode="before")
+    @classmethod
+    def _generation_model_not_blank(cls, value: object) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("OLLAMA_GENERATION_MODEL must not be blank")
         return value.strip()
 
     @model_validator(mode="after")

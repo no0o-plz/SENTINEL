@@ -6,13 +6,14 @@ import asyncio
 import base64
 import binascii
 import json
+import ssl
 import time
-from pathlib import Path
 from typing import Any
 
 import httpx
 
 from sentinel.clients import SearchPage
+from sentinel.clients.tls import build_wazuh_verify
 from sentinel.config import Settings
 from sentinel.errors import (
     ConfigurationError,
@@ -32,14 +33,6 @@ def _require_https(url: str, service: str) -> str:
     if not normalized.lower().startswith("https://"):
         raise ConfigurationError(f"{service} URL must use HTTPS")
     return normalized
-
-
-def _verify_value(ca_cert: Path | None) -> bool | str:
-    if ca_cert is None:
-        return True
-    if not ca_cert.exists():
-        raise ConfigurationError(f"CA certificate file does not exist: {ca_cert}")
-    return str(ca_cert)
 
 
 def _jwt_expiry(token: str) -> float | None:
@@ -67,7 +60,7 @@ class WazuhApiClient:
         base_url: str,
         username: str,
         password: str,
-        verify: bool | str = True,
+        verify: bool | str | ssl.SSLContext = True,
         timeout: float = 10.0,
         max_page_size: int = 500,
         transport: httpx.AsyncBaseTransport | None = None,
@@ -100,7 +93,7 @@ class WazuhApiClient:
             base_url=settings.wazuh_api_url,
             username=settings.wazuh_api_username.get_secret_value(),
             password=settings.wazuh_api_password.get_secret_value(),
-            verify=_verify_value(settings.wazuh_api_ca_cert),
+            verify=build_wazuh_verify(settings.wazuh_api_ca_cert),
             timeout=settings.wazuh_http_timeout_seconds,
             max_page_size=settings.wazuh_max_page_size,
         )

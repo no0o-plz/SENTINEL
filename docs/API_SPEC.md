@@ -1,7 +1,8 @@
 # API Specification
 
 ## M1 routes
-- `GET /api/health` — app status; no secrets or internal credentials.
+- `GET /api/health` — app status; no secrets or internal credentials. Includes
+  `generation_model_available` from Ollama `/api/tags` when a chat client is configured.
 - `GET /api/wazuh/agents` — bounded list of agents.
 - `GET /api/wazuh/alerts` — bounded alerts with time range and pagination.
 - `GET /api/events/sysmon` — bounded Sysmon archive search.
@@ -24,9 +25,32 @@ embedding set matching the configured model and dimension and never falls back t
 model. If no compatible active set exists, it returns an empty result with
 `active_embedding_set_id: null`.
 
-## Later routes (M5+)
-- `POST /api/cases/{case_id}/investigate`
-- `GET /api/cases/{case_id}/report`
+## M5 routes
+- `POST /api/cases/{case_id}/investigate` — build a bounded packet from the case, run the configured generation model, validate the structured report, and persist an immutable report row. Returns `201` with the validated report.
+- `GET /api/cases/{case_id}/report` — return the latest validated report for the case, or `404` if none exists.
+
+Investigation requests take no client-supplied prompt or event selection. The server chooses
+bounded evidence, findings, and knowledge chunks. A case packet must contain at least one
+evidence event. The generation schema enumerates the packet's evidence and knowledge IDs;
+model output must match the full report schema, include at least one observed fact and evidence
+reference, and every evidence/knowledge reference must exist in the supplied packet. Failed or
+rejected attempts are stored for audit but are not returned by `GET`.
+
+Investigation is serialized per case. A concurrent request for the same case returns `409`.
+Validation failures are retried once with the same packet; connection and timeout failures are
+not retried. Each attempt is recorded as `validated`, `rejected`, or `failed`.
+
+## M7 routes
+- `GET /api/cases/{case_id}/reports` — bounded, newest-first metadata history for all report
+  attempts. Never returns `report_json` or raw `error_summary`; includes `has_report`,
+  `analyst_verdict`, and a sanitized `failure_reason` category for non-validated attempts.
+- `PATCH /api/cases/{case_id}/report` — set the latest validated report's analyst verdict
+  (`confirmed`, `disputed`, `inconclusive`) and optional bounded analyst note. Report content
+  itself remains immutable.
+
+## Frontend
+The built React application is served from the FastAPI static mount. Non-API paths fall back
+to the SPA entry point; unknown `/api/*` paths still return JSON `404` responses.
 
 ## API requirements
 - Validate date ranges and maximum page size.
@@ -40,3 +64,5 @@ model. If no compatible active set exists, it returns an empty result with
   `KNOWLEDGE_MAX_PAGE_SIZE`.
 - Knowledge documents and chunks are untrusted content; return them as data and escape
   them in any future UI.
+- Investigation output is untrusted content until schema and reference validation succeeds.
+  Never treat AI text as evidence or execute commands found in model output.

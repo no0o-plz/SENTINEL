@@ -11,7 +11,9 @@ Wazuh collects and indexes endpoint telemetry. SENTINEL consumes that telemetry 
 5. SENTINEL normalizes selected evidence and later persists cases/events in PostgreSQL.
 6. Deterministic correlation links related evidence.
 7. A local model may summarize a bounded evidence packet with references to source records.
-8. React presents cases, timelines, evidence, and reports.
+8. React presents endpoints, alerts, cases, timelines, evidence, knowledge, and reports.
+9. FastAPI serves the built React app when `frontend/dist/index.html` exists; Vite development
+   uses a `/api` proxy.
 
 ## Important naming distinction
 - Dashboard data view/index pattern: currently `wazuh-archives-`.

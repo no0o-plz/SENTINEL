@@ -5,11 +5,14 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from sentinel.api import routes
+from sentinel.clients.ollama_chat import OllamaChatClient
 from sentinel.clients.wazuh_api import WazuhApiClient
 from sentinel.clients.wazuh_indexer import WazuhIndexerClient
 from sentinel.config import Settings, get_settings
@@ -28,6 +31,35 @@ from sentinel.logging import configure_logging
 from sentinel.services.knowledge_vectors import OllamaEmbeddingClient
 
 logger = logging.getLogger(__name__)
+
+_FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+
+def mount_frontend(app: FastAPI, dist_dir: Path | None = None) -> bool:
+    resolved_dist = (dist_dir or _FRONTEND_DIST).resolve()
+    index_file = resolved_dist / "index.html"
+    if not index_file.is_file():
+        return False
+
+    assets_dir = resolved_dist / "assets"
+    if assets_dir.is_dir():
+        app.mount(
+            "/assets",
+            StaticFiles(directory=assets_dir),
+            name="frontend-assets",
+        )
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def _serve_frontend(full_path: str) -> FileResponse:
+        if full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not found")
+        if full_path:
+            candidate = (resolved_dist / full_path).resolve()
+            if candidate.is_file() and candidate.is_relative_to(resolved_dist):
+                return FileResponse(candidate)
+        return FileResponse(index_file)
+
+    return True
 
 
 def _register_exception_handlers(app: FastAPI) -> None:
@@ -124,6 +156,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.db_engine = None
         app.state.db_session_factory = None
         app.state.embedding_client = None
+        app.state.chat_client = None
 
         try:
             app.state.embedding_client = OllamaEmbeddingClient.from_settings(
@@ -131,6 +164,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         except ConfigurationError as exc:
             logger.warning("Embedding client not initialized: %s", exc)
+
+        try:
+            app.state.chat_client = OllamaChatClient.from_settings(
+                resolved_settings
+            )
+            available = await app.state.chat_client.check_generation_readiness()
+            if available is False:
+                logger.warning(
+                    "Generation model '%s' is not available in Ollama; "
+                    "investigation requests will fail until the model is pulled",
+                    resolved_settings.ollama_generation_model,
+                )
+            elif available is None:
+                logger.info(
+                    "Ollama is not reachable at startup; generation model "
+                    "availability will be checked at request time"
+                )
+        except ConfigurationError as exc:
+            logger.warning("Chat client not initialized: %s", exc)
 
         if resolved_settings.database_configured():
             try:
@@ -186,6 +238,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await app.state.wazuh_indexer_client.aclose()
             if app.state.embedding_client is not None:
                 await app.state.embedding_client.aclose()
+            if app.state.chat_client is not None:
+                await app.state.chat_client.aclose()
             if app.state.db_engine is not None:
                 await app.state.db_engine.dispose()
             logger.info("SENTINEL AI stopped")
@@ -201,6 +255,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.db_engine = None
     app.state.db_session_factory = None
     app.state.embedding_client = None
+    app.state.chat_client = None
 
     for router in (
         routes.health_router,
@@ -211,6 +266,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         routes.knowledge_router,
     ):
         app.include_router(router, prefix="/api")
+    if mount_frontend(app):
+        logger.info("Serving frontend from %s", _FRONTEND_DIST)
     _register_exception_handlers(app)
     return app
 

@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import ssl
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import httpx
 
 from sentinel.clients import SearchPage
+from sentinel.clients.tls import build_wazuh_verify
 from sentinel.config import Settings
 from sentinel.errors import (
     ConfigurationError,
@@ -24,14 +25,6 @@ def _require_https(url: str) -> str:
     if not normalized.lower().startswith("https://"):
         raise ConfigurationError("Wazuh Indexer URL must use HTTPS")
     return normalized
-
-
-def _verify_value(ca_cert: Path | None) -> bool | str:
-    if ca_cert is None:
-        return True
-    if not ca_cert.exists():
-        raise ConfigurationError(f"CA certificate file does not exist: {ca_cert}")
-    return str(ca_cert)
 
 
 def _index_time(value: datetime) -> str:
@@ -57,7 +50,7 @@ class WazuhIndexerClient:
         password: str,
         alerts_index: str = "wazuh-alerts-4.x-*",
         archives_index: str = "wazuh-archives-4.x-*",
-        verify: bool | str = True,
+        verify: bool | str | ssl.SSLContext = True,
         timeout: float = 10.0,
         max_page_size: int = 500,
         transport: httpx.AsyncBaseTransport | None = None,
@@ -91,7 +84,7 @@ class WazuhIndexerClient:
             password=settings.wazuh_indexer_password.get_secret_value(),
             alerts_index=settings.wazuh_alerts_index,
             archives_index=settings.wazuh_archives_index,
-            verify=_verify_value(settings.wazuh_indexer_ca_cert),
+            verify=build_wazuh_verify(settings.wazuh_indexer_ca_cert),
             timeout=settings.wazuh_http_timeout_seconds,
             max_page_size=settings.wazuh_max_page_size,
         )
